@@ -1,52 +1,57 @@
 import { timeRate } from './time.js';
-import { PLANETS, STAGES, inBand, isJammed } from './stages.js';
+import { inBand, isJammed } from './stages.js';
+import { meetings } from './resonance.js';
 
-const NAME = PLANETS.map((p) => p.name);
-const MID = { 0: 36.5, 2: 123 }; // orbites visées pour la 3e étoile
 const REACT = 0.25; // on dit « maintenant » un peu avant : temps de réaction
+const NOTCH = 0.02; // un cran de molette, en part de la course de l'orbite
 
-/** Moments proches où toutes les listes de frappes coïncident. */
-export function meetings(lists, spread) {
-  const out = [];
-  for (const t of lists[0]) {
-    const near = lists.map((l) => l.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), Infinity));
-    const start = Math.min(...near);
-    if (Math.max(...near) - start <= spread) out.push(start);
-  }
-  return out;
+/** Frappes passées (toutes fraîches) et à venir de plusieurs échos, en secondes. */
+export function strikeTimes(s, ids, horizon = 30) {
+  return ids.map((i) => {
+    const e = s.echoes[i];
+    const rate = s.planets[i].rate;
+    const past = -e.sinceStrike / rate;
+    return [...(past > -s.level.rules.window ? [past] : []), ...e.upcoming(rate, horizon)];
+  });
 }
 
 /**
  * Renvoie l'unique chose à faire maintenant :
  * { keys, text, aim, phase:[n,total,titre], wait?, now? }
  *
- * s : { lit, radius, at, flying, near, selected, charge, shadow, danger:{value,planet},
+ * s : { level, lit, radius, at, flying, near, selected, charge, shadow, danger:{value,planet},
  *       recording:{real,strikes}|null, chain, planets:[{orbit,target,rate}], echoes:[Echo|null] }
  */
 export function guide(s) {
-  const stage = STAGES[s.lit];
+  const { level } = s;
+  const stage = level.stages[s.lit];
   if (!stage || s.flying) return null;
+  const { window } = level.rules;
+  const { required } = stage;
+  const name = (i) => level.planets[i].name;
   let phase = [1, 3, ''];
   const say = (keys, text, more = {}) => ({ keys, text, phase, ...more });
   const has = (i) => Boolean(s.echoes[i]?.strikes.length);
   const pick = (i, text, more) => say([String(i + 1)], text, more);
 
   const go = (i) => (s.selected !== i
-    ? pick(i, `Choisis la planète ${NAME[i]}`, { aim: { planet: i } })
-    : say(['F'], `Envole-toi vers ${NAME[i]}`, { aim: { planet: i } }));
+    ? pick(i, `Choisis la planète ${name(i)}`, { aim: { planet: i } })
+    : say(['F'], `Envole-toi vers ${name(i)}`, { aim: { planet: i } }));
   const walk = () => say(['Z'], 'Suis la flèche jusqu’au cristal. Tourne avec la souris.', { aim: { crystal: true } });
   const dissolve = (i, why) => (s.selected !== i
-    ? pick(i, `Choisis ${NAME[i]}, pour effacer son écho`)
+    ? pick(i, `Choisis ${name(i)}, pour effacer son écho`)
     : say(['X'], why));
   const wheel = (i, up, text) => (s.selected !== i
-    ? pick(i, `Choisis ${NAME[i]}, pour régler son orbite`)
+    ? pick(i, `Choisis ${name(i)}, pour régler son orbite`)
     : say([up ? 'Molette ↑' : 'Molette ↓'], text));
 
   const record = (goal) => {
     const r = s.recording;
     if (!r) {
       if (isJammed(stage, s.at, s.planets[s.at].orbit)) {
-        return wheel(s.at, s.at === 0, `Sors ${NAME[s.at]} de la zone dorée pour pouvoir enregistrer`);
+        const [lo, hi] = stage.bands[s.at];
+        const p = level.planets[s.at];
+        return wheel(s.at, p.max - hi > lo - p.min, `Sors ${name(s.at)} de la zone dorée pour pouvoir enregistrer`);
       }
       return s.near ? say(['R'], 'Commence à enregistrer tes gestes') : walk();
     }
@@ -63,123 +68,128 @@ export function guide(s) {
       : say(['R'], 'Termine : ton écho va prendre vie', { now: true });
   };
 
-  // frappes récentes comprises : une frappe toute fraîche peut encore être complétée
-  const lists = (ids) => ids.map((i) => {
-    const e = s.echoes[i];
-    const rate = s.planets[i].rate;
-    const past = -e.sinceStrike / rate;
-    return [...(past > -0.9 ? [past] : []), ...e.upcoming(rate, 30)];
-  });
   const strike = (starts, who) => {
-    const t = starts.find((x) => x > (s.charge < 1 ? 0.3 : -0.5));
+    const t = starts.find((x) => x > (s.charge < 1 ? 0.3 : -window * 0.5));
     if (t === undefined) return null;
     return t <= REACT
       ? say(['E'], 'MAINTENANT !', { now: true })
       : say(['E'], `Attends… frappe en même temps que ${who}`, { wait: t });
   };
+  const crowd = (n) => (n > 1 ? `tes ${n} échos` : 'ton écho');
 
   if (s.shadow) {
-    const to = s.selected !== s.at ? s.selected : (s.at + 1) % 3;
     phase = [0, 0, 'Danger'];
+    const to = s.selected !== s.at ? s.selected : (s.at + 1) % level.count;
     return { ...go(to), text: 'L’ombre te poursuit : change de planète !' };
   }
   if (s.danger.value > 0.85 && !s.recording) {
-    phase = [0, 0, 'Danger'];
     const p = s.danger.planet;
-    return wheel(p, true, `Éloigne ${NAME[p]} du trou noir, vite !`);
-  }
-
-  // ---------- étoile 1 : un écho + toi ----------
-  if (s.lit === 0) {
-    const total = 3;
-    phase = [1, total, 'Crée ton écho'];
-    if (s.at === 0) return go(has(1) && !has(2) ? 2 : 1);
-    const other = 3 - s.at;
-    if (s.recording || (!has(s.at) && !has(other))) return record({ strike: 1, total: 3 });
-    if (has(s.at) && has(other)) return dissolve(s.at, 'Efface l’écho d’ici : c’est à toi de frapper');
-    if (has(s.at)) { phase = [2, total, 'Change de planète']; return go(other); }
-    phase = [3, total, 'Frappez ensemble'];
-    if (!s.near) return walk();
-    return strike(lists([other])[0], `ton écho de ${NAME[other]}`);
-  }
-
-  // ---------- étoile 2 : deux échos + toi ----------
-  if (s.lit === 1) {
-    phase = [1, 3, 'Crée deux échos'];
-    const goal = { strike: 1, total: 3 };
-    if (s.recording) return record(goal);
-    const done = [0, 1, 2].filter(has);
-    if (done.length < 2) {
-      if (!has(s.at)) return record(goal);
-      return go([2, 1, 0].find((i) => !has(i)));
+    if (s.planets[p].target < level.planets[p].max - 0.1) {
+      phase = [0, 0, 'Danger'];
+      return wheel(p, true, `Éloigne ${name(p)} du trou noir, vite !`);
     }
-    if (done.length === 3) return dissolve(s.at, 'Efface l’écho d’ici : c’est à toi de frapper');
+  }
+
+  // ---------- un seul accord à réussir : T suffit à aligner les échos ----------
+  if (stage.count === 1) {
+    const goal = { strike: 1, total: 3 };
+    const n = required.length;
+    phase = [1, 3, n > 2 ? `Crée ${n - 1} échos` : 'Crée ton écho'];
+    if (s.recording) return record(goal);
+    const done = required.filter(has);
+    if (done.length < n - 1) {
+      if (required.includes(s.at) && !has(s.at)) return record(goal);
+      phase = done.length || n > 2 ? phase : [1, 3, 'Rejoins une planète'];
+      return go(required.find((i) => i !== s.at && !has(i)));
+    }
+    if (done.length === n) {
+      return required.includes(s.at)
+        ? dissolve(s.at, 'Efface l’écho d’ici : c’est à toi de frapper')
+        : dissolve(level.home, 'Efface cet écho : c’est toi qui frapperas là-bas');
+    }
     phase = [2, 3, 'Rejoins le dernier cristal'];
-    const free = [0, 1, 2].find((i) => !has(i));
+    const free = required.find((i) => !has(i));
     if (s.at !== free) return go(free);
     if (!s.near) return walk();
     phase = [3, 3, 'Frappez ensemble'];
-    const soon = strike(meetings(lists(done), 0.7).filter((t) => t < 12), 'tes deux échos');
+    const who = done.length === 1 ? `ton écho de ${name(done[0])}` : crowd(done.length);
+    const soon = strike(meetings(strikeTimes(s, done), window * 0.8).filter((t) => t < 12), who);
     if (soon) return soon;
     const first = done.map((i) => s.echoes[i].strikes[0] / s.planets[i].rate);
-    if (Math.abs(first[0] - first[1]) <= 0.6) return say(['T'], 'Fais repartir tes deux échos ensemble');
-    return dissolve(done[0], 'Tes échos n’ont pas le même rythme : efface celui-ci pour le refaire');
+    if (Math.max(...first) - Math.min(...first) <= window * 0.7) return say(['T'], 'Fais repartir tes échos ensemble');
+    const mean = first.reduce((a, b) => a + b, 0) / first.length;
+    const odd = done[first.reduce((b, x, k) => (Math.abs(x - mean) > Math.abs(first[b] - mean) ? k : b), 0)];
+    return dissolve(odd, 'Tes échos n’ont pas le même rythme : efface celui-ci pour le refaire');
   }
 
-  // ---------- étoile 3 : trois accords, zones dorées ----------
+  // ---------- plusieurs accords de suite : toutes les boucles doivent durer pareil ----------
+  const { home, ref } = level;
+  const others = required.filter((i) => i !== home);
+  const tight = Object.keys(stage.bands).length > 0;
   const rateAt = (orbit) => timeRate(orbit, s.radius);
-  const shape = (i) => {
-    const e = s.echoes[i];
-    if (e?.strikes.length !== 1) return null;
-    const period = e.duration / rateAt(MID[i]);
-    const frac = e.strikes[0] / e.duration;
-    return period > 3.5 && period < 9 && frac > 0.2 && frac < 0.8 ? { period, frac } : null;
+  const mid = (i) => {
+    const b = stage.bands[i];
+    return b ? (b[0] + b[1]) / 2 : s.planets[i].target;
   };
-  // orbite de Cendre qui donne aux deux boucles la même durée
-  const cendreFor = (givreOrbit) => {
-    const rate = (s.echoes[0].duration * rateAt(givreOrbit)) / s.echoes[2].duration;
-    return rate >= 1.3 ? Infinity : s.radius / (1 - (rate / 1.3) ** (2 / 3));
+  const shape = (i, orbit) => {
+    const e = s.echoes[i];
+    return e?.strikes.length === 1 ? { period: e.duration / rateAt(orbit), frac: e.strikes[0] / e.duration } : null;
+  };
+  /** Orbite où l'écho i boucle en `period` secondes. */
+  const orbitFor = (i, period) => {
+    const rate = s.echoes[i].duration / period / 1.3;
+    return rate >= 1 ? Infinity : s.radius / (1 - rate ** (2 / 3));
+  };
+  const tempo = shape(ref, mid(ref));
+  // plus court, le cristal n'aurait pas le temps de se recharger
+  const tempoOk = tempo && tempo.period > (tight ? 3.7 : 2.6) && tempo.period < 9 && tempo.frac > 0.2 && tempo.frac < 0.8;
+  const fits = (i) => {
+    if (i === ref) return tempoOk;
+    const mine = shape(i, mid(i));
+    if (!mine) return false;
+    const [lo, hi] = stage.bands[i] ?? [level.planets[i].min, level.planets[i].max];
+    const o = orbitFor(i, tempo.period);
+    return o > lo + 0.3 && o < hi - 0.3 && Math.abs(mine.frac - tempo.frac) * tempo.period < window * 0.36;
   };
   const goalFor = (i) => {
-    const model = shape(2 - i) ?? { period: 5.5, frac: 0.5 };
-    const total = (model.period * rateAt(MID[i])) / s.planets[i].rate;
+    const model = i !== ref && tempoOk ? tempo : { period: tight ? 5.5 : 4, frac: 0.5 };
+    const total = (model.period * rateAt(mid(i))) / s.planets[i].rate;
     return { strike: total * model.frac, total };
   };
-  phase = [1, 4, 'Crée deux échos'];
-  if (s.recording) return record(s.at === 1 ? { strike: 1, total: 3 } : goalFor(s.at));
+  phase = [1, 4, `Crée ${others.length > 1 ? `${others.length} échos` : 'ton écho'}`];
+  if (s.recording) return record(goalFor(s.at));
   if (s.chain === 0) {
-    const a = shape(0);
-    const c = shape(2);
-    let redo = [0, 2].filter((i) => !shape(i));
-    if (a && c) {
-      const o = cendreFor(MID[2]);
-      if (o < 34.4 || o > 38.6 || Math.abs(a.frac - c.frac) * c.period > 0.45) redo = [s.at === 0 ? 0 : 2];
-    }
-    if (redo.length) {
-      const to = redo.includes(s.at) ? s.at : redo[0];
-      return s.at === to ? record(goalFor(to)) : go(to);
-    }
+    const redo = tempoOk ? others.filter((i) => !fits(i)) : [ref];
+    if (redo.length) return redo.includes(s.at) ? record(goalFor(s.at)) : go(redo.at(-1));
   }
-  phase = [2, 4, 'Rejoins Sève'];
-  if (has(1)) return dissolve(1, 'Efface l’écho de Sève : c’est toi qui frapperas là-bas');
-  if (s.at !== 1) return go(1);
+  phase = [2, 4, `Rejoins ${name(home)}`];
+  if (has(home)) return dissolve(home, `Efface l’écho de ${name(home)} : c’est toi qui frapperas là-bas`);
+  if (s.at !== home) return go(home);
   if (!s.near) return walk();
 
-  const banded = [0, 2].every((i) => inBand(stage, i, s.planets[i].orbit));
-  const next = meetings(lists([0, 2]), 0.8);
-  const steady = banded && next.length >= 3;
-  if (s.chain > 0 || steady) {
-    phase = [4, 4, `Trois accords de suite (${s.chain}/3)`];
-    const hit = strike(next, 'tes deux échos');
+  const banded = others.every((i) => inBand(stage, i, s.planets[i].orbit));
+  const next = others.every(has) ? meetings(strikeTimes(s, others), window * (s.chain ? 1 : 0.85)) : [];
+  if (s.chain > 0 || (banded && next.length >= Math.min(3, stage.count))) {
+    phase = [4, 4, `Accords de suite : ${s.chain} sur ${stage.count}`];
+    const hit = strike(next, crowd(others.length));
     if (hit) return hit;
   }
   phase = [3, 4, 'Accorde les orbites'];
-  const givre = s.planets[2].target;
-  if (givre < 119 || givre > 128) return wheel(2, givre < 119, 'Amène Givre au milieu de sa zone dorée');
-  const want = cendreFor(givre);
-  const cendre = s.planets[0].target;
-  if (Math.abs(cendre - want) > 0.25) {
-    return wheel(0, cendre < want, 'Règle Cendre : les deux boucles doivent durer pareil');
+  const b = stage.bands[ref];
+  const at = s.planets[ref].target;
+  if (b && Math.abs(at - mid(ref)) > (b[1] - b[0]) * 0.32) {
+    return wheel(ref, at < mid(ref), `Amène ${name(ref)} au milieu de sa zone dorée`);
   }
-  return say(['T'], 'Fais repartir tes deux échos ensemble');
+  const period = s.echoes[ref].duration / rateAt(at);
+  // la plus proche du trou noir en dernier : c'est elle qui dérive le plus vite
+  for (const i of [...others].reverse()) {
+    if (i === ref) continue;
+    const { min, max } = level.planets[i];
+    const want = orbitFor(i, period);
+    const now = s.planets[i].target;
+    if (Math.abs(now - want) > (max - min) * NOTCH * 0.8) {
+      return wheel(i, now < want, `Règle ${name(i)} : sa boucle doit durer autant que celle de ${name(ref)}`);
+    }
+  }
+  return say(['T'], others.length > 1 ? 'Fais repartir tes échos ensemble' : 'Relance ton écho');
 }

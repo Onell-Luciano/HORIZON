@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { HOLE, timeRate, isSwallowed, clamp } from './core/time.js';
 import { Recording, Echo, MIN_RECORDING } from './core/echo.js';
-import { Resonance } from './core/resonance.js';
-import { PLANETS, STAGES, inBand, isJammed } from './core/stages.js';
-import { guide } from './core/tutorial.js';
+import { Resonance, meetings } from './core/resonance.js';
+import { createLevel, inBand, isJammed } from './core/stages.js';
+import { guide, strikeTimes } from './core/tutorial.js';
 import { GuideArrow } from './world/arrow.js';
 import { Planet } from './world/planet.js';
 import { Guardian } from './world/guardian.js';
@@ -19,7 +19,8 @@ const RED = new THREE.Color('#ff2233');
 export class Game {
   constructor(scene, camera, input, hud, sound) {
     Object.assign(this, { scene, camera, input, hud, sound });
-    this.planets = PLANETS.map((d, i) => new Planet(d, i, scene));
+    this.pool = new Map(); // planètes déjà construites
+    this.planets = [];
     this.fx = new Effects(scene);
     this.arrow = new GuideArrow(scene);
     this.guideOn = true;
@@ -27,13 +28,37 @@ export class Game {
     scene.add(this.guardian.group);
     this.lantern = new THREE.PointLight('#ffd9a0', 5, 7, 1.6);
     scene.add(this.lantern);
-    this.echoes = [null, null, null];
-    this.ghosts = [null, null, null];
+    this.echoes = [];
+    this.ghosts = [];
     this.camFwd = new THREE.Vector3();
     this.camUp = new THREE.Vector3(0, 1, 0);
     this.onEnd = () => {};
     this.time = 0;
+    this.configure(3, 'medium');
+  }
+
+  /** Prépare une partie : nombre de planètes et difficulté. */
+  configure(count, difficulty) {
+    this.clear();
+    this.level = createLevel(count, difficulty);
+    this.planets = this.level.planets.map((def) => {
+      if (!this.pool.has(def.id)) this.pool.set(def.id, new Planet(def, this.scene));
+      return this.pool.get(def.id);
+    });
+    for (const p of this.pool.values()) p.setActive(this.planets.includes(p));
+    this.echoes = this.planets.map(() => null);
+    this.ghosts = this.planets.map(() => null);
+    this.guideOn = this.level.rules.guide;
+    this.hud.setLevel(this.level);
     this.reset();
+  }
+
+  clear() {
+    this.planets.forEach((p, i) => {
+      this.dissolve(i);
+      p.shadow?.model.dispose();
+      p.shadow = null;
+    });
   }
 
   reset() {
@@ -45,34 +70,32 @@ export class Game {
     this.shadows ??= true;
     this.recording = null;
     this.flight = null;
-    this.selected = 2;
+    this.selected = this.level.ref;
     this.echoCount = 0;
     this.flash = 0;
     this.shake = 0;
     this.pulse = 0;
     this.sinceStrike = 99;
-    this.planets.forEach((p, i) => {
-      this.dissolve(i);
-      p.shadow?.model.dispose();
-      p.shadow = null;
+    this.clear();
+    this.planets.forEach((p) => {
       p.target = p.def.start;
       p.updateOrbit(0);
       p.charge = 1;
     });
     this.fx.setLit(0);
     this.setStage(0);
-    this.landOn(1);
+    this.landOn(this.level.home);
     this.camUp.copy(this.dir);
     this.pitch = 0.2;
     this.dist = 6.5;
   }
 
-  get stage() { return STAGES[this.lit] ?? null; }
+  get stage() { return this.level.stages[this.lit] ?? null; }
   get planet() { return this.planets[this.at]; }
 
   setStage(n) {
     this.lit = n;
-    this.resonance = this.stage ? new Resonance(this.stage.required, this.stage.count) : null;
+    this.resonance = this.stage ? new Resonance(this.stage.required, this.stage.count, this.level.rules.window) : null;
     this.hud.stage(this.stage, n);
   }
 
@@ -89,7 +112,7 @@ export class Game {
 
   // ---------- actions ----------
   act(a) {
-    if (a >= '1' && a <= '3') this.selected = Number(a) - 1;
+    if (a >= '1' && a <= '9') this.selected = Math.min(Number(a), this.planets.length) - 1;
     else if (a === 'jump') this.jump();
     else if (a === 'e') this.strike();
     else if (a === 'r') this.toggleRecording();
@@ -141,7 +164,7 @@ export class Game {
   judge(result) {
     if (result === 'broken') {
       this.sound.wrong();
-      this.hud.toast('Fausse note : la chaîne est rompue');
+      this.hud.toast('Fausse note : la chaîne est rompue', 2400, 'bad');
     } else if (result === 'resonance') {
       this.flash = 1;
       this.pulse = 1;
@@ -154,7 +177,7 @@ export class Game {
         this.fx.beam(v1.clone(), star.mesh.position, p.color);
       }
       if (this.resonance.done) this.lightStar();
-      else this.hud.toast(`Accord ${this.resonance.chain} sur ${this.stage.count}`);
+      else this.hud.toast(`Accord ${this.resonance.chain} sur ${this.stage.count}`, 2000, 'good');
     }
   }
 
@@ -163,12 +186,12 @@ export class Game {
     this.fx.setLit(n);
     this.radius = Math.max(HOLE.start, this.radius - HOLE.relief);
     this.setStage(n);
-    if (this.stage) this.hud.toast('Une étoile se rallume. Le trou noir recule.', 4200);
+    if (this.stage) this.hud.toast('Une étoile se rallume. Le trou noir recule.', 4200, 'good');
     else {
       this.over = 'win';
       this.stopRecording(true);
       setTimeout(() => this.over === 'win' && this.onEnd('win'), 4200);
-      this.hud.toast('Les trois étoiles brillent', 4000);
+      this.hud.toast('Les trois étoiles brillent', 4000, 'good');
     }
   }
 
@@ -194,7 +217,7 @@ export class Game {
     if (rec.t < MIN_RECORDING) { this.hud.toast('Trop court : enregistre au moins une seconde', 1600); return; }
     const i = rec.planet;
     this.echoes[i] = new Echo(rec);
-    this.ghosts[i] = new Guardian('echo', PLANETS[i].color);
+    this.ghosts[i] = new Guardian('echo', this.planets[i].def.color);
     this.scene.add(this.ghosts[i].group);
     this.planets[i].charge = 1;
     this.echoCount++;
@@ -230,7 +253,7 @@ export class Game {
     this.fx.burst(v1, RED, 120, 6, 1.5);
     this.shake = 0.6;
     this.sound.paradox();
-    this.hud.toast('Paradoxe ! Tu as volé la frappe de ton écho. Fuis l’ombre.', 3400);
+    this.hud.toast('Paradoxe ! Tu as volé la frappe de ton écho. Fuis l’ombre.', 3400, 'bad');
   }
 
   updateShadow(p, i, dt, dl) {
@@ -241,7 +264,7 @@ export class Game {
     const angle = s.dir.angleTo(target);
     let speed = 0;
     if (s.wait < 0 && angle > 0.03) {
-      speed = 6.6; // en temps local : plus la planète est lente, plus elle est facile à fuir
+      speed = this.level.rules.shadow; // en temps local : plus la planète est lente, plus elle est facile à fuir
       v1.crossVectors(s.dir, target).normalize();
       if (v1.lengthSq() > 0.5) {
         q1.setFromAxisAngle(v1, Math.min(angle, (speed * dl) / p.R));
@@ -259,8 +282,8 @@ export class Game {
       this.radius += 1;
       this.shake = 1;
       this.sound.hurt();
-      this.hud.toast('L’ombre t’a rattrapé : le trou noir grandit', 2600);
-      this.launch((i + 1) % 3, true);
+      this.hud.toast('L’ombre t’a rattrapé : le trou noir grandit', 2600, 'bad');
+      this.launch((i + 1) % this.planets.length, true);
       s.life = 0;
     }
     if (s.life <= 0) { s.model.dispose(); p.shadow = null; }
@@ -269,7 +292,7 @@ export class Game {
   // ---------- mouvement ----------
   launch(to, forced = false) {
     if (this.flight) return;
-    if (to === this.at) { if (!forced) this.hud.toast('Choisis une autre planète avec 1, 2 ou 3', 1500); return; }
+    if (to === this.at) { if (!forced) this.hud.toast('Choisis d’abord une autre planète avec les chiffres', 1500); return; }
     this.stopRecording();
     const p = this.planet;
     this.flight = { from: this.at, up: this.dir.clone(), dir: this.dir.clone(), h: this.h, to, t: 0, span: 2.3, vel: new THREE.Vector3(), last: null };
@@ -384,11 +407,10 @@ export class Game {
       const span = p.def.max - p.def.min;
       // la molette donne des crans fins, les flèches un mouvement continu
       p.target = clamp(p.target - wheel * span * 0.02 + keys * dt * span * 0.3, p.def.min, p.def.max);
-      this.movedOrbit = true;
     }
 
     const frozen = !this.stage || this.resonance.chain > 0;
-    if (!frozen) this.radius += HOLE.growth * dt;
+    if (!frozen) this.radius += HOLE.growth * this.level.rules.growth * dt;
 
     const dangers = this.planets.map((p) => clamp((this.radius - HOLE.start * 0.8) / (p.orbit - p.R * 0.5 - HOLE.start * 0.8), 0, 1));
     this.sinceStrike += dt;
@@ -453,9 +475,24 @@ export class Game {
     this.hud.update({
       planets: this.planets, echoes: this.echoes, stage: this.stage, selected: this.selected,
       here: this.flight ? -1 : this.at, chain: this.resonance?.chain ?? 0, recording: this.recording,
-      danger: dangers[worst], threat: PLANETS[worst].name, frozen,
+      danger: dangers[worst], threat: this.planets[worst].def.name, frozen, radius: this.radius, clock: this.clock,
+      cue: this.cue(), jammed: !this.flight && isJammed(this.stage, this.at, this.planet.orbit), near: this.nearCrystal(),
       tip, prompt: tip ? '' : this.prompt(),
     });
+  }
+
+  /** Cercle d'approche autour du cristal : délai avant le prochain accord possible. */
+  cue() {
+    if (this.recording || !this.nearCrystal() || !this.stage?.required.includes(this.at)) return null;
+    if (this.echoes[this.at]?.strikes.length || !inBand(this.stage, this.at, this.planet.orbit)) return null;
+    const others = this.stage.required.filter((i) => i !== this.at);
+    if (!others.every((i) => this.echoes[i]?.strikes.length && inBand(this.stage, i, this.planets[i].orbit))) return null;
+    const { window } = this.level.rules;
+    const next = meetings(strikeTimes({ level: this.level, echoes: this.echoes, planets: this.planets }, others, 4), window);
+    const t = next.find((x) => x > (this.planet.charge < 1 ? 0.4 : -window * 0.6));
+    if (t === undefined || t > 2.2) return null;
+    this.planet.crystal.getWorldPosition(v1).addScaledVector(this.planet.crystalDir, 1.75).project(this.camera);
+    return v1.z > 1 ? null : { x: v1.x * 0.5 + 0.5, y: 0.5 - v1.y * 0.5, t };
   }
 
   prompt() {
@@ -469,7 +506,7 @@ export class Game {
     if (!this.guideOn || this.over) return null;
     const rec = this.recording;
     return guide({
-      lit: this.lit, radius: this.radius, at: this.at, flying: Boolean(this.flight),
+      level: this.level,      lit: this.lit, radius: this.radius, at: this.at, flying: Boolean(this.flight),
       near: this.nearCrystal(), selected: this.selected, charge: this.planet.charge,
       shadow: Boolean(this.planet.shadow), danger: { value: dangers[worst], planet: worst },
       recording: rec && { real: rec.t / this.planet.rate, strikes: rec.strikes.length },

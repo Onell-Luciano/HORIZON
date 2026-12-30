@@ -22,25 +22,27 @@ float pn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
  mix(mix(ph(i+vec3(0,0,1)),ph(i+vec3(1,0,1)),f.x),mix(ph(i+vec3(0,1,1)),ph(i+vec3(1,1,1)),f.x),f.y),f.z); }
 `;
 
-const THEMES = [
-  { low: '#2a1512', mid: '#3a2c2c', high: '#6b5450', amp: 0.75, freq: 1.9, lava: 1, atmo: '#ff5a24' },
-  { low: '#0c3b3f', mid: '#1f6b4c', high: '#a2b45e', amp: 0.6, freq: 1.35, lava: 0, atmo: '#35ffc0' },
-  { low: '#39568c', mid: '#8fb0d8', high: '#eef5ff', amp: 0.7, freq: 1.7, lava: 0, atmo: '#6f9cff' },
-];
+const THEMES = {
+  cendre: { low: '#2a1512', mid: '#3a2c2c', high: '#6b5450', amp: 0.75, freq: 1.9, lava: 1, atmo: '#ff5a24', rock: '#33272a', sun: '#ffb27a' },
+  seve: { low: '#0c3b3f', mid: '#1f6b4c', high: '#a2b45e', amp: 0.6, freq: 1.35, lava: 0, atmo: '#35ffc0', rock: '#4c5f58', sun: '#ffd3a6' },
+  givre: { low: '#39568c', mid: '#8fb0d8', high: '#eef5ff', amp: 0.7, freq: 1.7, lava: 0, atmo: '#6f9cff', rock: '#9db4d6', sun: '#dbe6ff', rough: 0.38 },
+  spore: { low: '#1c1238', mid: '#4a2560', high: '#96508a', amp: 0.65, freq: 1.5, lava: 0, atmo: '#e85cff', rock: '#4b3a63', sun: '#ffd0c4' },
+  soufre: { low: '#4a3a12', mid: '#8f7a24', high: '#e2d27a', amp: 0.5, freq: 1.15, lava: 0, atmo: '#c8d83a', rock: '#6d6233', sun: '#ffe2b0' },
+};
 
 export class Planet {
-  constructor(def, index, scene) {
+  constructor(def, scene) {
     this.def = def;
-    this.index = index;
+    this.id = def.id;
     this.R = def.radius;
     this.orbit = def.start;
     this.target = def.start;
     this.localTime = 0;
     this.rate = 1;
     this.charge = 1;
-    this.theme = THEMES[index];
+    this.theme = THEMES[def.id];
     this.color = new THREE.Color(def.color);
-    this.random = rng(1000 + index * 77);
+    this.random = rng(1000 + def.seed * 77);
     this.noise = new SimplexNoise({ random: this.random });
 
     const az = THREE.MathUtils.degToRad(def.azimuth);
@@ -63,7 +65,7 @@ export class Planet {
     this.buildCrystal();
     this.buildAir();
 
-    this.light = new THREE.SpotLight(['#ffb27a', '#ffd3a6', '#dbe6ff'][index], 5.2, 0, 0.3, 0.25, 0);
+    this.light = new THREE.SpotLight(this.theme.sun, 5.2, 0, 0.3, 0.25, 0);
     this.light.castShadow = true;
     this.light.shadow.mapSize.set(1024, 1024);
     this.light.shadow.bias = -0.0006;
@@ -118,7 +120,7 @@ export class Planet {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: this.index === 2 ? 0.38 : 0.92 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: this.theme.rough ?? 0.92 });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms);
       sh.vertexShader = sh.vertexShader
@@ -184,7 +186,7 @@ export class Planet {
   buildFlora() {
     const rock = new THREE.InstancedMesh(
       new THREE.DodecahedronGeometry(0.28, 0),
-      new THREE.MeshStandardMaterial({ color: ['#33272a', '#4c5f58', '#9db4d6'][this.index], roughness: 0.85, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: this.theme.rock, roughness: 0.85, flatShading: true }),
       70,
     );
     rock.castShadow = rock.receiveShadow = true;
@@ -192,9 +194,11 @@ export class Planet {
       clear: 0.93, sink: 0.05, tilt: 2, scale: (s, r) => { const k = 0.35 + r() * r() * 1.5; s.set(k, k * (0.6 + r() * 0.6), k); },
     });
 
-    if (this.index === 1) this.buildGrass(24000, '#07342c', '#3fe0a0', '#b4ffd0', 0.62);
-    if (this.index === 0) this.buildGrass(3800, '#160a08', '#5a1c10', '#ff6a24', 0.42, 0.055);
-    if (this.index === 2) {
+    if (this.id === 'seve') this.buildGrass(24000, '#07342c', '#3fe0a0', '#b4ffd0', 0.62);
+    if (this.id === 'cendre') this.buildGrass(3800, '#160a08', '#5a1c10', '#ff6a24', 0.42, 0.055);
+    if (this.id === 'spore') this.buildMushrooms();
+    if (this.id === 'soufre') this.buildColumns();
+    if (this.id === 'givre') {
       this.buildGrass(4200, '#2a4a86', '#a7c8ff', '#e6f3ff', 0.32, 0.05);
       const ice = new THREE.InstancedMesh(
         new THREE.ConeGeometry(0.16, 1.3, 6, 1).translate(0, 0.55, 0),
@@ -209,6 +213,45 @@ export class Planet {
         scale: (s, r) => { const k = 0.35 + r() * 1.1; s.set(k, k * (0.7 + r()), k); },
       });
     }
+  }
+
+  buildMushrooms() {
+    this.buildGrass(9000, '#170b2c', '#7a3a9c', '#ffa6ee', 0.4, 0.06);
+    const n = 170;
+    const stem = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.055, 0.1, 0.9, 8, 3).translate(0, 0.42, 0),
+      new THREE.MeshStandardMaterial({ color: '#d9c3e6', roughness: 0.7 }), n,
+    );
+    const profile = [[0.001, 1.13], [0.17, 1.1], [0.33, 0.98], [0.42, 0.8], [0.36, 0.79], [0.12, 0.85], [0.001, 0.86]]
+      .map(([x, y]) => new THREE.Vector2(x, y)).reverse();
+    const cap = new THREE.InstancedMesh(
+      new THREE.LatheGeometry(profile, 20),
+      new THREE.MeshStandardMaterial({ color: '#c2408f', roughness: 0.35, emissive: '#ff4fc4', emissiveIntensity: 0.5, side: THREE.DoubleSide }), n,
+    );
+    stem.castShadow = cap.castShadow = true;
+    this.scatter(stem, n, {
+      clear: 0.9, tilt: 0.5, sink: 0.05,
+      accept: (d) => this.noise.noise3d(d.x * 2.2 + 20, d.y * 2.2, d.z * 2.2) > -0.05,
+      scale: (v, r) => { const k = 0.35 + r() ** 3 * 2; v.set(k, k * (0.8 + r() * 0.6), k); },
+    });
+    cap.instanceMatrix = stem.instanceMatrix;
+    cap.count = stem.count;
+    this.group.add(cap);
+  }
+
+  buildColumns() {
+    this.buildGrass(5200, '#2c240a', '#8d8a2a', '#f4ff8a', 0.42, 0.045);
+    const n = 330;
+    const col = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.21, 0.23, 1, 6, 1).translate(0, 0.35, 0),
+      new THREE.MeshStandardMaterial({ color: '#b9a23c', roughness: 0.6, flatShading: true, emissive: '#3b3a06', emissiveIntensity: 0.5 }), n,
+    );
+    col.castShadow = col.receiveShadow = true;
+    this.scatter(col, n, {
+      clear: 0.9, tilt: 0.1, sink: 0.15,
+      accept: (d) => this.noise.noise3d(d.x * 2.6 + 60, d.y * 2.6, d.z * 2.6) > 0.3,
+      scale: (v, r) => { const k = 0.8 + r() * 0.5; v.set(k, 0.4 + r() ** 2 * 2.1, k); },
+    });
   }
 
   buildGrass(count, base, mid, tip, height, width = 0.075) {
@@ -256,7 +299,7 @@ export class Planet {
     });
     this.grass = this.scatter(new THREE.InstancedMesh(geo, mat, count), count, {
       clear: 0.975, tilt: 0.7, sink: 0.03,
-      accept: (d, e) => (this.index === 1 ? e > -0.75 : e > 0.02 && this.noise.noise3d(d.x * 3, d.y * 3 + 8, d.z * 3) > -0.1),
+      accept: (d, e) => (this.id === 'seve' ? e > -0.75 : e > 0.02 && this.noise.noise3d(d.x * 3, d.y * 3 + 8, d.z * 3) > -0.1),
       scale: (s, r) => { const k = 0.55 + r() * 0.75; s.set(1, k, 1); },
     });
   }
@@ -330,10 +373,16 @@ export class Planet {
     })));
   }
 
+  /** Une planète hors partie n'est ni dessinée ni éclairée. */
+  setActive(on) {
+    this.group.visible = this.ring.visible = this.light.visible = on;
+    this.shadowReady = false;
+  }
+
   updateOrbit(dt) {
     this.orbit += (this.target - this.orbit) * (dt ? 1 - Math.exp(-dt * 5) : 1);
     this.group.position.copy(this.axis).multiplyScalar(this.orbit);
-    this.group.position.y = Math.sin(this.index * 2.1) * 3;
+    this.group.position.y = Math.sin(this.def.seed * 2.1) * 3;
     this.light.angle = Math.asin(Math.min(0.9, (this.R * 1.5) / this.orbit));
     this.light.shadow.camera.near = this.orbit - this.R * 1.6;
     this.light.shadow.camera.far = this.orbit + this.R * 1.5;

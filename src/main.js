@@ -1,3 +1,5 @@
+import '@fontsource/marcellus/latin-400.css';
+import '@fontsource-variable/saira/wdth.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -6,7 +8,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { BlackHole } from './world/blackhole.js';
 import { Game } from './game.js';
-import { Hud } from './hud.js';
+import { Hud, clockText } from './hud.js';
+import { COUNTS, DIFFICULTIES, createLevel } from './core/stages.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 
@@ -110,8 +113,38 @@ function adapt(dt) {
 
 // ---------- menus ----------
 let playing = false;
+let started = false; // une partie est en cours derrière le menu
+let mode = 'menu'; // 'menu' | 'pause' | 'end'
 const overlay = $('#overlay');
-function show(title, text, button, controls = true) {
+const STORE = 'horizon';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } })();
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* navigation privée */ } };
+const choice = {
+  count: COUNTS.includes(saved.count) ? saved.count : 3,
+  difficulty: Object.hasOwn(DIFFICULTIES, saved.difficulty ?? '') ? saved.difficulty : 'easy',
+};
+const best = () => saved.best?.[`${choice.count}-${choice.difficulty}`];
+
+function describe() {
+  const time = best();
+  $('#about').innerHTML = `${DIFFICULTIES[choice.difficulty].about}${time ? `<b>Ton record : ${clockText(Number(time))}</b>` : ''}`;
+}
+$('#counts').innerHTML = COUNTS.map((n) => `<label><input type="radio" name="count" value="${n}" ${n === choice.count ? 'checked' : ''}>
+  <span><div class="orbs">${createLevel(n).planets.map((p) => `<i style="--c:${p.color}"></i>`).join('')}</div>${n}</span></label>`).join('');
+$('#levels').innerHTML = Object.entries(DIFFICULTIES).map(([id, d]) => `<label><input type="radio" name="difficulty" value="${id}" ${id === choice.difficulty ? 'checked' : ''}>
+  <span>${d.name}</span></label>`).join('');
+$('#setup').addEventListener('submit', (e) => e.preventDefault());
+$('#setup').addEventListener('change', (e) => {
+  choice[e.target.name] = e.target.name === 'count' ? Number(e.target.value) : e.target.value;
+  Object.assign(saved, choice);
+  save();
+  describe();
+  // le décor derrière le menu montre tout de suite le système choisi
+  if (mode === 'menu') game.configure(choice.count, choice.difficulty);
+});
+
+function show(next, title, text, button) {
+  mode = next;
   playing = false;
   input.enabled = false;
   input.reset();
@@ -119,34 +152,45 @@ function show(title, text, button, controls = true) {
   $('.panel h1').textContent = title;
   $('#lead').textContent = text;
   $('#play').textContent = button;
-  $('#controls').hidden = !controls;
+  $('#setup').hidden = next === 'pause';
+  $('#menu').hidden = next === 'menu';
+  $('#help').open = next === 'pause';
   overlay.hidden = false;
-  $('#play').focus();
+  describe();
+  if (next !== 'menu') $('#play').focus({ preventScroll: true });
 }
-const pause = () => show('Pause', 'Le temps attend, pour une fois.', 'Reprendre');
-let restart = false;
+function menu() {
+  started = false;
+  $('#hud').hidden = true;
+  game.configure(choice.count, choice.difficulty);
+  show('menu', 'HORIZON', 'Trois étoiles se sont éteintes autour d’un trou noir. Fais sonner les cristaux des planètes en même temps pour les rallumer. Tu es seul : joue avec tes propres échos.', 'Commencer');
+}
+const pause = () => show('pause', 'Pause', `${game.level.count} planètes, difficulté ${game.level.rules.name.toLowerCase()}. Le temps attend, pour une fois.`, 'Reprendre');
 function play() {
-  if (restart) { game.reset(); restart = false; }
+  if (mode !== 'pause') game.configure(choice.count, choice.difficulty);
   overlay.hidden = true;
   $('#hud').hidden = false;
-  $('#play').blur();
+  document.activeElement?.blur();
   input.reset();
   input.enabled = true;
-  playing = true;
+  playing = started = true;
   camera.clearViewOffset();
   sound.start();
   if (!debug) input.lock();
 }
 $('#play').addEventListener('click', play);
+$('#menu').addEventListener('click', menu);
 document.addEventListener('pointerlockchange', () => { if (!input.locked && playing && !debug) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && playing) pause(); });
 game.onHelp = pause;
 game.onEnd = (how, name) => {
-  restart = true;
-  if (how === 'lose') return show('Englouti', `Le trou noir a avalé ${name}. Surveille la jauge et éloigne les planètes à temps.`, 'Recommencer', false);
-  const s = Math.round(game.clock);
-  return show('Aube', `Les trois étoiles brillent de nouveau. Temps : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s, avec ${game.echoCount} échos.`, 'Rejouer', false);
+  if (how === 'lose') return show('end', 'Englouti', `Le trou noir a avalé ${name}. Quand l’anneau du planétaire rougit, éloigne la planète menacée.`, 'Recommencer');
+  const key = `${game.level.count}-${game.level.difficulty}`;
+  const old = saved.best?.[key];
+  const record = !old || game.clock < old;
+  if (record) { saved.best = { ...saved.best, [key]: game.clock }; save(); }
+  return show('end', 'Aube', `Les trois étoiles brillent de nouveau, en ${clockText(game.clock)} et ${game.echoCount} échos.${record ? ' C’est ton meilleur temps !' : ''}`, 'Rejouer');
 };
 
 // ---------- boucle ----------
@@ -154,8 +198,9 @@ let last = performance.now();
 let menuTime = 0;
 function menuCamera(dt) {
   menuTime += dt;
-  const a = 0.35 + menuTime * 0.02;
-  camera.position.set(Math.cos(a) * 118, 34 + Math.sin(menuTime * 0.1) * 5, Math.sin(a) * 118);
+  const a = Math.sin(menuTime * 0.05) * 0.22;
+  const far = game.level.count > 4 ? 178 : 142;
+  camera.position.set(Math.cos(a) * far, far * 0.33 + Math.sin(menuTime * 0.1) * 5, Math.sin(a) * far);
   camera.up.set(0, 1, 0);
   camera.fov = 48;
   // décale la scène à droite du texte
@@ -166,13 +211,11 @@ function menuCamera(dt) {
   for (const p of game.planets) p.update(dt, dt * 0.7, true, 0);
   game.fx.update(dt, game.time += dt);
 }
-let started = false;
 function frame(now) {
   const raw = Math.min(0.25, (now - last) / 1000);
   last = now;
   const dt = Math.min(raw, 0.05);
   if (playing) {
-    started = true;
     game.update(dt);
     adapt(raw);
   } else if (!started) menuCamera(dt);
@@ -189,6 +232,7 @@ function render(dt) {
   u.uTime.value = game.time;
   composer.render(dt);
 }
+menu();
 requestAnimationFrame(frame);
 
 // outils de test, uniquement avec ?debug

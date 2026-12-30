@@ -12,51 +12,85 @@
   <canvas id="view"></canvas>
 
   <div id="hud" hidden>
+    <div id="alarm"></div>
     <section id="mission">
-      <div id="stars" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h2 id="stage"></h2>
+      <svg id="stars" viewBox="0 0 132 44" aria-hidden="true">
+        <path d="M14 30 L62 12 L116 26" />
+        <g transform="translate(14 30)"><path d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z" /></g>
+        <g transform="translate(62 12)"><path d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z" /></g>
+        <g transform="translate(116 26)"><path d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z" /></g>
+      </svg>
+      <p id="stage"></p>
+      <h2 id="theme"></h2>
       <p id="goal"></p>
       <div id="chain"></div>
+      <p id="meta"></p>
     </section>
-    <section id="hole"><span>Horizon du trou noir</span><div class="bar"><i></i></div><small></small></section>
-    <section id="planets"></section>
-    <section id="guide" hidden><p class="phase"></p><div><kbd></kbd><p class="say" aria-live="polite"></p><b class="count"></b></div></section>
+
+    <section id="scope">
+      <canvas></canvas>
+      <div id="focus">
+        <header><b></b><span class="rate"></span></header>
+        <div class="gauge"><em hidden></em><i></i></div>
+        <p></p>
+      </div>
+    </section>
+
+    <section id="guide" hidden><kbd></kbd><div><p class="phase"></p><p class="say" aria-live="polite"></p></div><b class="count"></b></section>
+    <div id="cue" hidden><i></i><b></b></div>
+    <div id="rec"><span></span><div><i></i></div></div>
     <p id="prompt"></p>
-    <div id="rec"><b></b><span></span></div>
     <div id="toast" role="status"></div>
-    <section id="timeline"><header><span>Frappes à venir</span><small>aligne les traits</small></header><canvas></canvas><p id="keys">R enregistrer · 1 2 3 choisir · molette orbite · F catapulte · T relancer · G guide · H aide</p></section>
+    <section id="score"><canvas></canvas><p id="keys"></p></section>
   </div>
 
   <div id="overlay">
     <div class="panel">
       <h1>HORIZON</h1>
-      <p id="lead">Trois étoiles se sont éteintes autour d’un trou noir. Pour les rallumer, fais sonner les cristaux en même temps. Tu es seul : enregistre tes gestes et joue avec tes propres échos. Un guide te montre chaque touche.</p>
-      <dl id="controls">
-        <div><dt>Z Q S D</dt><dd>marcher (Maj : courir)</dd></div>
-        <div><dt>Souris</dt><dd>regarder</dd></div>
-        <div><dt>Espace</dt><dd>sauter</dd></div>
-        <div><dt>E / clic</dt><dd>frapper le cristal</dd></div>
-        <div><dt>R</dt><dd>démarrer / finir un écho</dd></div>
-        <div><dt>1 2 3</dt><dd>choisir une planète</dd></div>
-        <div><dt>F</dt><dd>catapulte vers elle</dd></div>
-        <div><dt>Molette / ↑ ↓</dt><dd>changer son orbite</dd></div>
-        <div><dt>T</dt><dd>relancer tous les échos</dd></div>
-        <div><dt>X</dt><dd>dissoudre son écho</dd></div>
-        <div><dt>M</dt><dd>couper le son</dd></div>
-        <div><dt>G</dt><dd>montrer / cacher le guide</dd></div>
-        <div><dt>Échap</dt><dd>pause</dd></div>
-      </dl>
+      <p id="lead"></p>
+
+      <form id="setup">
+        <fieldset>
+          <legend>Planètes</legend>
+          <div id="counts" class="choices"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Difficulté</legend>
+          <div id="levels" class="choices"></div>
+        </fieldset>
+        <p id="about"></p>
+      </form>
+
       <div class="row">
         <button id="play">Commencer</button>
-        <label>Qualité
-          <select id="quality">
-            <option value="auto">Automatique</option>
-            <option value="high">Haute</option>
-            <option value="medium">Moyenne</option>
-            <option value="low">Basse</option>
-          </select>
-        </label>
+        <button id="menu" class="quiet" hidden>Menu principal</button>
       </div>
+
+      <details id="help">
+        <summary>Commandes</summary>
+        <dl id="controls">
+          <div><dt>Z Q S D</dt><dd>marcher (Maj : courir)</dd></div>
+          <div><dt>Souris</dt><dd>regarder</dd></div>
+          <div><dt>Espace</dt><dd>sauter</dd></div>
+          <div><dt>E ou clic</dt><dd>frapper le cristal</dd></div>
+          <div><dt>R</dt><dd>démarrer, finir un écho</dd></div>
+          <div><dt>1 à 5</dt><dd>choisir une planète</dd></div>
+          <div><dt>F</dt><dd>s’envoler vers elle</dd></div>
+          <div><dt>Molette, ↑ ↓</dt><dd>changer son orbite</dd></div>
+          <div><dt>T</dt><dd>relancer tous les échos</dd></div>
+          <div><dt>X</dt><dd>effacer son écho</dd></div>
+          <div><dt>G</dt><dd>montrer, cacher le guide</dd></div>
+          <div><dt>M</dt><dd>couper le son</dd></div>
+        </dl>
+      </details>
+      <label id="gfx">Qualité d’image
+        <select id="quality">
+          <option value="auto">Automatique</option>
+          <option value="high">Haute</option>
+          <option value="medium">Moyenne</option>
+          <option value="low">Basse</option>
+        </select>
+      </label>
     </div>
   </div>
   <script type="module" src="/src/main.js"></script>

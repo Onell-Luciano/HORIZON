@@ -13,7 +13,7 @@ export class Input {
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
       this.down.add(e.code);
       if (e.repeat) return;
-      const digit = /^(?:Digit|Numpad)([123])$/.exec(e.code);
+      const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
       if (digit) this.queue.push(digit[1]);
       else if (e.code === 'Space') this.queue.push('jump');
       else if (e.key.length === 1) this.queue.push(e.key.toLowerCase());

@@ -2,9 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { timeRate, isSwallowed } from '../src/core/time.js';
 import { Recording, Echo, MAX_RECORDING } from '../src/core/echo.js';
-import { Resonance, alignments, WINDOW } from '../src/core/resonance.js';
-import { PLANETS, STAGES, inBand, isJammed } from '../src/core/stages.js';
+import { Resonance, meetings, WINDOW } from '../src/core/resonance.js';
+import { COUNTS, DIFFICULTIES, createLevel, inBand, isJammed } from '../src/core/stages.js';
+import { playNovice } from './novice.js';
 import { guide } from '../src/core/tutorial.js';
+
+const LEVEL = createLevel(3, 'medium');
+const PLANETS = LEVEL.planets;
+const STAGES = LEVEL.stages;
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 const pose = (x = 0) => ({ dir: [x, 1, 0], head: [0, 0, 1], h: 0, speed: 0 });
@@ -84,8 +89,8 @@ test('une fausse note brise la chaîne', () => {
 });
 
 test('les alignements prévus respectent la fenêtre', () => {
-  assert.deepEqual(alignments([[1, 5, 9], [1.5, 7, 9.2]]), [1, 9]);
-  assert.deepEqual(alignments([[1], []]), []);
+  assert.deepEqual(meetings([[1, 5, 9], [1.5, 7, 9.2]]), [1, 9]);
+  assert.deepEqual(meetings([[1], []]), []);
 });
 
 test('la 3e étoile est soluble : un même écho change assez de période', () => {
@@ -103,7 +108,7 @@ test('la 3e étoile est soluble : un même écho change assez de période', () =
 
 // ---------- guide ----------
 const base = () => ({
-  lit: 0, radius: 20, at: 1, flying: false, near: false, selected: 2, charge: 1, shadow: false,
+  level: LEVEL,  lit: 0, radius: 20, at: 1, flying: false, near: false, selected: 2, charge: 1, shadow: false,
   danger: { value: 0, planet: 0 }, recording: null, chain: 0, echoes: [null, null, null],
   planets: PLANETS.map((p) => ({ orbit: p.start, target: p.start, rate: timeRate(p.start, 20) })),
 });
@@ -147,32 +152,32 @@ test('guide, étoile 2 : T seulement si cela peut aligner les échos', () => {
   assert.deepEqual(ask({ lit: 1, at: 0, near: true, echoes }).keys, ['T']);
 });
 
-test('guide, étoile 3 : ses consignes mènent à trois accords', () => {
-  const s = { ...base(), lit: 2, at: 0, near: true };
-  // on suit les durées demandées par le guide, avec 0,2 s d'erreur humaine
-  for (const i of [0, 2]) {
-    s.at = i;
-    const strike = guide({ ...s, recording: { real: 0, strikes: 0 } }).wait + 0.2;
-    const total = guide({ ...s, recording: { real: 0, strikes: 1 } }).wait + 0.2;
-    s.echoes[i] = echoOn(i, strike, total);
-  }
-  s.at = 1;
-  let g;
-  for (let n = 0; n < 200; n++) {
-    g = guide(s);
-    if (g.keys[0] === 'E') break;
-    if (/^\d$/.test(g.keys[0])) s.selected = g.keys[0] - 1;
-    else if (g.keys[0] === 'T') s.echoes.forEach((e) => { if (e) e.phase = 0; });
-    else {
-      assert.match(g.keys[0], /Molette/);
-      const d = PLANETS[s.selected];
-      const p = s.planets[s.selected];
-      p.target = Math.min(d.max, Math.max(d.min, p.target + (g.keys[0].includes('↑') ? 1 : -1) * (d.max - d.min) * 0.02));
-      p.orbit = p.target;
-      p.rate = timeRate(p.orbit, 20);
+test('chaque niveau est cohérent', () => {
+  for (const n of COUNTS) for (const d of Object.keys(DIFFICULTIES)) {
+    const l = createLevel(n, d);
+    assert.equal(l.planets.length, n);
+    assert.equal(l.stages.length, 3);
+    for (const st of l.stages) {
+      assert.ok(st.required.includes(l.home) && st.required.includes(l.ref));
+      assert.ok(st.required.every((i) => i >= 0 && i < n));
+      for (const [i, [lo, hi]] of Object.entries(st.bands)) {
+        assert.ok(lo >= l.planets[i].min && hi <= l.planets[i].max && !isJammed(st, i, l.planets[i].start));
+      }
     }
+    assert.equal(l.stages[2].required.length, n);
   }
-  assert.deepEqual(g.keys, ['E']);
-  assert.ok(inBand(STAGES[2], 0, s.planets[0].orbit) && inBand(STAGES[2], 2, s.planets[2].orbit));
-  assert.equal(g.phase[0], 4);
+  assert.equal(createLevel(99, 'xx').count, 3);
 });
+
+for (const n of COUNTS) for (const d of Object.keys(DIFFICULTIES)) {
+  test(`un débutant qui suit le guide gagne : ${n} planètes, ${d}`, () => {
+    const times = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = playNovice(n, d, seed);
+      assert.ok(r.won, `partie ${seed} perdue : ${JSON.stringify(r)}`);
+      assert.equal(r.paradoxes, 0);
+      times.push(r.time);
+    }
+    if (process.env.TIMES) console.log(`${n} ${d}: ${Math.min(...times).toFixed(0)}-${Math.max(...times).toFixed(0)} s`);
+  });
+}
