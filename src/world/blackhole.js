@@ -80,7 +80,7 @@ void main(){
   vec3 p=uCam/uRs, d=dir;
   vec3 hv=cross(p,d); float h2=dot(hv,hv);
   vec3 col=vec3(0.); float trans=1.; bool captured=false;
-  float side=dot(p,uDiskN);
+  float side=dot(p,uDiskN), order=1.;
   for(int i=0;i<160;i++){
     if(i>=uSteps) break;
     float r=length(p);
@@ -92,7 +92,8 @@ void main(){
     float ns=dot(np,uDiskN);
     if(ns*side<0.){
       vec4 c=disk(mix(p,np,side/(side-ns)),d);
-      col+=trans*c.rgb; trans*=1.-c.a;
+      // l'anneau de photons est plus fin qu'un pixel : on l'atténue pour éviter les points
+      col+=trans*c.rgb*(order>2.5?.06:1.); trans*=1.-c.a; order+=1.;
     }
     side=ns; p=np;
   }

@@ -38,7 +38,7 @@ export class Effects {
         fragmentShader: `varying vec3 vN,vV,vP; uniform float uLit,uTime; uniform vec3 uC;
           void main(){ float f=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),2.);
             float g=.5+.5*sin(vP.x*.9+sin(vP.y*1.3+uTime)*1.6+uTime*.6)*sin(vP.z*1.1+uTime*.4);
-            vec3 dead=vec3(.012,.012,.02)+vec3(.09,.11,.2)*f;
+            vec3 dead=vec3(.03,.032,.05)*(.6+g)+vec3(.16,.2,.36)*f;
             gl_FragColor=vec4(mix(dead,uC*(1.6+g*2.4+f*2.),uLit),1.); }`,
       }));
       mesh.position.set(...p);
