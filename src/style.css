@@ -13,8 +13,8 @@ html, body { height: 100%; overflow: hidden; background: #020208; color: var(--i
 #hud > * { position: absolute; }
 /* voiles sombres dans les coins : le texte reste lisible sans boîtes */
 #hud::before { content: ""; position: absolute; inset: 0; background:
-  radial-gradient(ellipse 460px 330px at 0 0, rgba(var(--night), .86), rgba(var(--night), .6) 55%, transparent),
-  radial-gradient(ellipse 400px 520px at 100% 0, rgba(var(--night), .88), rgba(var(--night), .62) 55%, transparent); }
+  radial-gradient(ellipse 480px 400px at 0 0, rgba(var(--night), .92), rgba(var(--night), .74) 62%, transparent),
+  radial-gradient(ellipse 400px 540px at 100% 0, rgba(var(--night), .92), rgba(var(--night), .74) 62%, transparent); }
 #alarm { inset: 0; box-shadow: inset 0 0 160px 30px #ff2a12; opacity: 0; transition: opacity .4s; }
 #hud.danger #alarm { animation: alarm 1.1s ease-in-out infinite; }
 @keyframes alarm { 0%, 100% { opacity: .18; } 50% { opacity: .55; } }
@@ -27,12 +27,12 @@ html, body { height: 100%; overflow: hidden; background: #020208; color: var(--i
 #stars g.aim path { stroke: var(--gold); }
 #stage { margin-top: 8px; color: var(--gold); }
 #theme { font: 400 34px/1.1 var(--title); }
-#goal { margin-top: 7px; color: #ddd8de; text-wrap: pretty; }
+#goal { margin-top: 7px; color: #ece8ec; text-wrap: pretty; }
 #chain { display: flex; gap: 11px; margin: 13px 0 0 4px; }
 #chain:empty { display: none; }
 #chain i { width: 13px; height: 13px; transform: rotate(45deg); border: 1.5px solid var(--dim); transition: .3s; }
 #chain i.on { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 14px var(--gold); }
-#meta { margin-top: 12px; color: var(--dim); font-size: 13px; }
+#meta { margin-top: 12px; color: #cfcad4; font-size: 13px; }
 
 #scope { top: 14px; right: 20px; width: 236px; }
 #scope canvas { display: block; width: 236px; height: 236px; }
@@ -85,7 +85,7 @@ kbd { font: 600 13px/1 var(--text); color: #1d1004; background: var(--gold); bor
 #hud { --above: calc(var(--score, 100px) + 34px); }
 #score { left: 50%; bottom: 12px; transform: translateX(-50%); width: min(820px, 76vw); padding: 8px 60px 9px; --edge: rgba(255, 255, 255, .3); }
 #score canvas { display: block; width: 100%; }
-#keys { display: flex; justify-content: center; gap: 5px 17px; flex-wrap: wrap; margin-top: 7px; font-size: 13px; color: #d5d0da; min-height: 21px; }
+#keys { display: flex; justify-content: center; gap: 15px; white-space: nowrap; margin-top: 7px; font-size: 13px; color: #d5d0da; min-height: 21px; }
 #keys kbd { display: inline-block; min-width: 21px; padding: 4px 6px; margin-right: 5px; text-align: center; background: #dcd6e4; }
 
 /* ---------- menus ---------- */

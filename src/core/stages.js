@@ -28,7 +28,7 @@ export const COUNTS = [2, 3, 4, 5];
  */
 export const DIFFICULTIES = {
   easy: { name: 'Facile', window: 1.3, growth: 0.4, shadow: 5, chain: 2, bands: false, guide: true, about: 'Le trou noir grandit lentement et les accords sont tolérants.' },
-  medium: { name: 'Moyenne', window: 0.9, growth: 1, shadow: 6.6, chain: 3, bands: true, guide: true, about: 'Deux planètes ne sonnent que dans leur zone dorée.' },
+  medium: { name: 'Moyen', window: 0.9, growth: 1, shadow: 6.6, chain: 3, bands: true, guide: true, about: 'Deux planètes ne sonnent que dans leur zone dorée.' },
   hard: { name: 'Difficile', window: 0.7, growth: 1.8, shadow: 8, chain: 4, bands: true, guide: false, about: 'Accords stricts, trou noir vorace, ombres rapides. Guide masqué au départ.' },
 };
 

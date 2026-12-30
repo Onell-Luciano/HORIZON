@@ -13,15 +13,29 @@ npm install
 npm run dev
 ```
 
-Autres commandes : `npm test` (tests de la logique), `npm run build` (version à publier, dans `dist/`).
+Autres commandes : `npm test` (tests de la logique, avec un joueur simulé sur les 12 combinaisons), `npm run build` (version à publier, dans `dist/`).
+
+## Choisir sa partie
+
+Le menu propose de 2 à 5 planètes (Cendre, Sève, Spore, Givre, Soufre) et trois difficultés. Le meilleur temps de chaque combinaison est gardé dans le navigateur.
+
+| | Facile | Moyen | Difficile |
+|---|---|---|---|
+| Tolérance d'un accord | 1,3 s | 0,9 s | 0,7 s |
+| Croissance du trou noir | ×0,4 | ×1 | ×1,8 |
+| Zones dorées | non | oui | oui |
+| Accords de suite (dernière étoile) | 2 | 3 | 4 |
+| Guide au départ | affiché | affiché | masqué |
+
+Avec 2 planètes, la dernière étoile demande un accord de plus.
 
 ## Règles
 
 - **Échos** : `R` enregistre tes gestes (20 s locales au maximum), puis un clone les rejoue en boucle. Un seul écho par planète.
 - **Temps local** : plus une planète est proche du trou noir, plus son temps est lent. Changer son orbite change la vitesse de son écho.
-- **Accord** : les cristaux demandés doivent sonner à moins de 0,9 s d'intervalle. La frise en bas de l'écran montre les frappes à venir.
+- **Accord** : les cristaux demandés doivent sonner presque en même temps. La partition en bas de l'écran montre les frappes à venir ; un cercle se referme sur le cristal au bon moment.
 - **Paradoxe** : si tu frappes un cristal juste avant ton écho, il se brise et une ombre te poursuit.
-- **Horizon** : le trou noir grandit. Éloigne les planètes menacées. Chaque étoile rallumée le fait reculer.
+- **Horizon** : le trou noir grandit. Quand l'anneau du planétaire rougit, éloigne la planète menacée. Chaque étoile rallumée le fait reculer.
 
 ## Guide intégré
 
@@ -35,7 +49,7 @@ Un encart montre à tout moment la prochaine touche à presser, et une flèche d
 | Souris | regarder |
 | E ou clic | frapper le cristal |
 | R | démarrer ou finir un écho |
-| 1 2 3, puis F | choisir une planète, puis s'y catapulter |
+| 1 à 5, puis F | choisir une planète, puis s'y catapulter |
 | Molette ou ↑ ↓ | changer l'orbite de la planète choisie |
 | T | relancer tous les échos ensemble |
 | X | dissoudre l'écho de la planète choisie |

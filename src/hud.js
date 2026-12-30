@@ -125,12 +125,12 @@ export class Hud {
       else {
         if (s.near) k.push(['E', 'frapper']);
         if (!s.jammed) k.push(['R', 'enregistrer']);
-        k.push([`1 à ${s.planets.length}`, 'choisir']);
+        k.push([s.planets.length > 2 ? `1 à ${s.planets.length}` : '1 ou 2', 'choisir']);
         if (s.selected !== s.here) k.push(['F', `vers ${s.planets[s.selected].def.name}`]);
         k.push(['Molette', 'orbite']);
         if (s.echoes.some(Boolean)) k.push(['T', 'relancer']);
-        if (s.echoes[s.selected]) k.push(['X', 'effacer l’écho']);
-        k.push(['G', s.tip ? 'cacher le guide' : 'guide']);
+        if (s.echoes[s.selected]) k.push(['X', 'effacer']);
+        k.push(['G', 'guide']);
       }
     }
     this.set($('#keys'), 'html', k.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''));

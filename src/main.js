@@ -156,16 +156,16 @@ function show(next, title, text, button) {
   $('#menu').hidden = next === 'menu';
   $('#help').open = next === 'pause';
   overlay.hidden = false;
+  $('#hud').hidden = true;
   describe();
   if (next !== 'menu') $('#play').focus({ preventScroll: true });
 }
 function menu() {
   started = false;
-  $('#hud').hidden = true;
   game.configure(choice.count, choice.difficulty);
   show('menu', 'HORIZON', 'Trois étoiles se sont éteintes autour d’un trou noir. Fais sonner les cristaux des planètes en même temps pour les rallumer. Tu es seul : joue avec tes propres échos.', 'Commencer');
 }
-const pause = () => show('pause', 'Pause', `${game.level.count} planètes, difficulté ${game.level.rules.name.toLowerCase()}. Le temps attend, pour une fois.`, 'Reprendre');
+const pause = () => show('pause', 'Pause', `${game.level.count} planètes, mode ${game.level.rules.name.toLowerCase()}. Le temps attend, pour une fois.`, 'Reprendre');
 function play() {
   if (mode !== 'pause') game.configure(choice.count, choice.difficulty);
   overlay.hidden = true;
