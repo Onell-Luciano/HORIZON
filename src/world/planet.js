@@ -47,8 +47,9 @@ export class Planet {
     this.axis = new THREE.Vector3(Math.cos(az), 0, Math.sin(az));
     this.sunDir = this.axis.clone().negate();
     const tangent = new THREE.Vector3().crossVectors(UP, this.sunDir);
-    this.crystalDir = this.sunDir.clone().multiplyScalar(0.4).addScaledVector(UP, 0.9).normalize();
-    this.landingDir = this.sunDir.clone().multiplyScalar(0.62).addScaledVector(tangent, 0.78).addScaledVector(UP, 0.08).normalize();
+    this.crystalDir = this.sunDir.clone().multiplyScalar(0.3).addScaledVector(UP, 0.95).normalize();
+    // en marchant vers le cristal, on voit le trou noir se lever derrière lui
+    this.landingDir = this.sunDir.clone().multiplyScalar(-0.58).addScaledVector(tangent, 0.2).addScaledVector(UP, 0.8).normalize();
 
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -62,9 +63,9 @@ export class Planet {
     this.buildCrystal();
     this.buildAir();
 
-    this.light = new THREE.SpotLight('#ffc99a', 5.2, 0, 0.3, 0.25, 0);
+    this.light = new THREE.SpotLight(['#ffb27a', '#ffd3a6', '#dbe6ff'][index], 5.2, 0, 0.3, 0.25, 0);
     this.light.castShadow = true;
-    this.light.shadow.mapSize.set(1536, 1536);
+    this.light.shadow.mapSize.set(1024, 1024);
     this.light.shadow.bias = -0.0006;
     this.light.shadow.normalBias = 0.04;
     this.light.target = this.group;
@@ -253,7 +254,7 @@ export class Planet {
           gl_FragColor=vec4(lit,1.);
         }`,
     });
-    this.scatter(new THREE.InstancedMesh(geo, mat, count), count, {
+    this.grass = this.scatter(new THREE.InstancedMesh(geo, mat, count), count, {
       clear: 0.975, tilt: 0.7, sink: 0.03,
       accept: (d, e) => (this.index === 1 ? e > -0.75 : e > 0.02 && this.noise.noise3d(d.x * 3, d.y * 3 + 8, d.z * 3) > -0.1),
       scale: (s, r) => { const k = 0.55 + r() * 0.75; s.set(1, k, 1); },
@@ -339,6 +340,17 @@ export class Planet {
     this.ring.scale.setScalar(this.orbit);
     this.ring.position.y = this.group.position.y;
     this.group.updateMatrixWorld();
+  }
+
+  /** Détail complet seulement là où se trouve le joueur. */
+  setDetail(near, density, shadows) {
+    this.grassTotal ??= this.grass.count;
+    this.grass.count = Math.round(this.grassTotal * density * (near ? 1 : 0.3));
+    // ombres des planètes lointaines : figées, sauf si leur orbite change
+    const sh = this.light.shadow;
+    const moving = Math.abs(this.target - this.orbit) > 0.01;
+    sh.autoUpdate = shadows && (near || moving);
+    if (!this.shadowReady) { sh.needsUpdate = true; this.shadowReady = true; }
   }
 
   wave() {

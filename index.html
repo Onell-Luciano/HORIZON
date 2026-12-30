@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Coopère avec tes propres échos autour d'un trou noir." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23ff9a4a'/><circle cx='16' cy='16' r='10' fill='%23050309'/></svg>" />
+  <title>HORIZON</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <section id="mission">
+      <div id="stars" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h2 id="stage"></h2>
+      <p id="goal"></p>
+      <div id="chain"></div>
+    </section>
+    <section id="hole"><span>Horizon du trou noir</span><div class="bar"><i></i></div><small></small></section>
+    <section id="planets"></section>
+    <p id="hint"></p>
+    <p id="prompt"></p>
+    <div id="rec"><b></b><span></span></div>
+    <div id="toast" role="status"></div>
+    <section id="timeline"><header><span>Frappes à venir</span><small>aligne les traits</small></header><canvas></canvas><p id="keys">R enregistrer · 1 2 3 choisir · molette orbite · F catapulte · T relancer · H aide</p></section>
+  </div>
+
+  <div id="overlay">
+    <div class="panel">
+      <h1>HORIZON</h1>
+      <p id="lead">Trois étoiles se sont éteintes autour d’un trou noir. Pour les rallumer, il te faut trois gardiens. Tu es seul : coopère avec tes propres échos.</p>
+      <dl id="controls">
+        <div><dt>Z Q S D</dt><dd>marcher (Maj : courir)</dd></div>
+        <div><dt>Souris</dt><dd>regarder</dd></div>
+        <div><dt>Espace</dt><dd>sauter</dd></div>
+        <div><dt>E / clic</dt><dd>frapper le cristal</dd></div>
+        <div><dt>R</dt><dd>démarrer / finir un écho</dd></div>
+        <div><dt>1 2 3</dt><dd>choisir une planète</dd></div>
+        <div><dt>F</dt><dd>catapulte vers elle</dd></div>
+        <div><dt>Molette / ↑ ↓</dt><dd>changer son orbite</dd></div>
+        <div><dt>T</dt><dd>relancer tous les échos</dd></div>
+        <div><dt>X</dt><dd>dissoudre son écho</dd></div>
+        <div><dt>M</dt><dd>couper le son</dd></div>
+        <div><dt>Échap</dt><dd>pause</dd></div>
+      </dl>
+      <div class="row">
+        <button id="play">Commencer</button>
+        <label>Qualité
+          <select id="quality">
+            <option value="auto">Automatique</option>
+            <option value="high">Haute</option>
+            <option value="medium">Moyenne</option>
+            <option value="low">Basse</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

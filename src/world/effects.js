@@ -56,7 +56,13 @@ export class Effects {
     const r = rng(42);
     const m = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(0.6, 1),
-      new THREE.MeshStandardMaterial({ color: '#6b6470', roughness: 0.95, flatShading: true, emissive: '#2b1510', emissiveIntensity: 0.5 }), 700,
+      // éclairés par le disque, au centre du monde
+      new THREE.ShaderMaterial({
+        vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+        fragmentShader: `varying vec3 vW; void main(){ vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));
+          float s=max(dot(n,-normalize(vW)),0.);
+          gl_FragColor=vec4(vec3(.02,.022,.045)+vec3(.62,.36,.2)*s,1.); }`,
+      }), 700,
     );
     const o = new THREE.Object3D();
     for (let i = 0; i < 700; i++) {
@@ -66,7 +72,8 @@ export class Effects {
       // l'anneau passe au-dessus et au-dessous du plan des planètes
       o.position.set(Math.cos(a) * d, y + Math.sign(y) * 15, Math.sin(a) * d);
       o.rotation.set(r() * 6, r() * 6, r() * 6);
-      o.scale.set(0.3 + r() * r() * 1.8, 0.3 + r() * r() * 1.4, 0.3 + r() * r() * 1.8);
+      const k = 0.3 + r() * r() * 1.7;
+      o.scale.set(k, k * (0.65 + r() * 0.5), k * (0.65 + r() * 0.5));
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
     }

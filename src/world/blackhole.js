@@ -14,7 +14,7 @@ precision highp float;
 varying vec2 vNdc;
 uniform vec3 uCam, uDiskN;
 uniform mat4 uCamWorld;
-uniform vec2 uTan;
+uniform vec2 uTan, uShift;
 uniform float uRs, uTime, uPulse, uSky;
 uniform int uSteps;
 
@@ -71,12 +71,12 @@ vec4 disk(vec3 q, vec3 dir){
   float beam=pow(1.+.52*dot(vel,-normalize(dir)),3.);
   vec3 hot=mix(vec3(1.,.83,.62),vec3(1.,.34,.07),smoothstep(0.,.42,k));
   hot=mix(hot,vec3(.5,.05,.035),smoothstep(.35,1.,k));
-  float e=(.25+1.6*dens*dens)*edge*(1.+2.6*exp(-k*7.));
-  return vec4(hot*e*beam*(2.5+uPulse*4.), clamp(edge*(.3+dens*1.3),0.,.95));
+  float e=(.25+1.6*dens*dens)*edge*(1.+1.7*exp(-k*7.));
+  return vec4(hot*e*beam*(1.15+uPulse*2.5), clamp(edge*(.3+dens*1.3),0.,.95));
 }
 
 void main(){
-  vec3 dir=normalize(mat3(uCamWorld)*vec3(vNdc*uTan,-1.));
+  vec3 dir=normalize(mat3(uCamWorld)*vec3((vNdc+uShift)*uTan,-1.));
   vec3 p=uCam/uRs, d=dir;
   vec3 hv=cross(p,d); float h2=dot(hv,hv);
   vec3 col=vec3(0.); float trans=1.; bool captured=false;
@@ -109,6 +109,7 @@ export class BlackHole {
       uniforms: {
         uCam: { value: new THREE.Vector3() }, uDiskN: { value: DISK_NORMAL },
         uCamWorld: { value: new THREE.Matrix4() }, uTan: { value: new THREE.Vector2() },
+        uShift: { value: new THREE.Vector2() },
         uRs: { value: 6 }, uTime: { value: 0 }, uPulse: { value: 0 }, uSky: { value: 0 },
         uSteps: { value: 110 },
       },
@@ -158,6 +159,9 @@ export class BlackHole {
     u.uCamWorld.value.copy(camera.matrixWorld);
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     u.uTan.value.set(t * camera.aspect, t);
+    // suit setViewOffset (menu)
+    const e = camera.projectionMatrix.elements;
+    u.uShift.value.set(e[8], e[9]);
     u.uRs.value = rs;
     u.uTime.value = time;
     u.uSky.value = time * 0.004;
