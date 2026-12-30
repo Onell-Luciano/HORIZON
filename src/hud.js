@@ -68,11 +68,25 @@ export class Hud {
     this.set($('#hole .bar i'), 'transform', `scaleX(${s.danger.toFixed(3)})`);
     this.set($('#hole'), '.danger', s.danger > 0.75);
     this.set($('#hole small'), 'text', s.danger > 0.75 ? `Éloigne ${s.threat} !` : s.frozen ? 'figé par la résonance' : '');
-    this.set($('#hint'), 'text', s.hint);
+    this.guide(s.tip);
     this.set($('#prompt'), 'text', s.prompt);
     this.set($('#rec'), '.on', Boolean(s.recording));
     if (s.recording) this.set($('#rec span'), 'text', `Enregistrement ${fmt(s.recording.t)} / 20 s locales`);
     this.timeline(s);
+  }
+
+  guide(g) {
+    const el = $('#guide');
+    this.set(el, 'hidden', !g);
+    if (!g) return;
+    const [n, total, title] = g.phase;
+    this.set($('.phase', el), 'text', total ? `Étape ${n} sur ${total} · ${title}` : title);
+    this.set($('kbd', el), 'text', g.keys.join(' + '));
+    this.set($('.say', el), 'text', g.text);
+    const waiting = g.wait !== undefined;
+    this.set($('.count', el), 'text', waiting ? fmt(Math.max(0, g.wait)) : '');
+    this.set(el, '.wait', waiting);
+    this.set(el, '.now', Boolean(g.now));
   }
 
   timeline(s) {

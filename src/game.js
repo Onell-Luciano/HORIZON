@@ -3,6 +3,8 @@ import { HOLE, timeRate, isSwallowed, clamp } from './core/time.js';
 import { Recording, Echo, MIN_RECORDING } from './core/echo.js';
 import { Resonance } from './core/resonance.js';
 import { PLANETS, STAGES, inBand, isJammed } from './core/stages.js';
+import { guide } from './core/tutorial.js';
+import { GuideArrow } from './world/arrow.js';
 import { Planet } from './world/planet.js';
 import { Guardian } from './world/guardian.js';
 import { Effects } from './world/effects.js';
@@ -19,6 +21,8 @@ export class Game {
     Object.assign(this, { scene, camera, input, hud, sound });
     this.planets = PLANETS.map((d, i) => new Planet(d, i, scene));
     this.fx = new Effects(scene);
+    this.arrow = new GuideArrow(scene);
+    this.guideOn = true;
     this.guardian = new Guardian('player');
     scene.add(this.guardian.group);
     this.lantern = new THREE.PointLight('#ffd9a0', 5, 7, 1.6);
@@ -46,7 +50,6 @@ export class Game {
     this.flash = 0;
     this.shake = 0;
     this.pulse = 0;
-    this.hintStep = 0;
     this.sinceStrike = 99;
     this.planets.forEach((p, i) => {
       this.dissolve(i);
@@ -95,7 +98,10 @@ export class Game {
     else if (a === 'x') {
       if (this.echoes[this.selected]) { this.dissolve(this.selected); this.hud.toast('Écho dissous', 1200); }
     } else if (a === 'm') this.hud.toast(this.sound.toggle() ? 'Son coupé' : 'Son activé', 1000);
-    else if (a === 'h') this.onHelp?.();
+    else if (a === 'g') {
+      this.guideOn = !this.guideOn;
+      this.hud.toast(this.guideOn ? 'Guide affiché' : 'Guide masqué (G pour le revoir)', 1500);
+    } else if (a === 'h') this.onHelp?.();
   }
 
   jump() {
@@ -441,11 +447,14 @@ export class Game {
     }
 
     const worst = dangers.indexOf(Math.max(...dangers));
+    const tip = this.advice(dangers, worst);
+    this.tip = tip;
+    this.arrow.update(tip?.aim, { pos: this.pos, up, planet: this.planet, planets: this.planets, time: this.time, camFwd: this.camFwd, eye: this.camera.position });
     this.hud.update({
       planets: this.planets, echoes: this.echoes, stage: this.stage, selected: this.selected,
       here: this.flight ? -1 : this.at, chain: this.resonance?.chain ?? 0, recording: this.recording,
       danger: dangers[worst], threat: PLANETS[worst].name, frozen,
-      hint: this.hint(), prompt: this.prompt(),
+      tip, prompt: tip ? '' : this.prompt(),
     });
   }
 
@@ -455,35 +464,16 @@ export class Game {
     return this.planet.charge < 1 ? 'Le cristal se recharge' : 'E : frapper le cristal';
   }
 
-  hint() {
-    const e = this.echoes;
+  /** La prochaine chose à faire, ou null si le guide est masqué. */
+  advice(dangers, worst) {
+    if (!this.guideOn || this.over) return null;
     const rec = this.recording;
-    if (this.flight) return '';
-    if (this.lit === 0) {
-      const here = this.at;
-      const other = here === 1 ? 2 : 1;
-      if (here === 0) return 'Cendre dort encore. Appuie sur 2, puis F pour rejoindre Sève.';
-      if (rec) return rec.strikes.length ? 'Appuie sur R pour donner vie à ton écho.' : 'Rejoins le cristal et frappe-le avec E.';
-      if (e[other]?.strikes.length) {
-        return this.nearCrystal()
-          ? `Regarde la ligne ${PLANETS[other].name} en bas : frappe quand son trait touche la barre blanche.`
-          : 'Ton écho travaille sur l’autre planète. Rejoins ce cristal-ci.';
-      }
-      if (e[here]?.strikes.length) return `Ton écho frappe en boucle. Appuie sur ${other + 1}, puis F pour rejoindre ${PLANETS[other].name}.`;
-      return this.nearCrystal() ? 'Appuie sur R pour enregistrer tes gestes.' : 'Marche jusqu’au cristal lumineux.';
-    }
-    if (this.lit === 1) {
-      const n = e.filter((x) => x?.strikes.length).length;
-      if (n < 2) return 'Il te faut deux échos qui frappent, puis toi sur la troisième planète.';
-      return 'Aligne les deux échos : change une orbite avec la molette, ou relance-les avec T.';
-    }
-    if (this.lit === 2) {
-      const live = [0, 1, 2].filter((i) => e[i]?.strikes.length);
-      if (live.length < 2) return 'Enregistre hors des zones dorées. Une boucle courte est plus simple à accorder.';
-      const out = [0, 2].find((i) => !inBand(this.stage, i, this.planets[i].orbit));
-      if (out !== undefined) return `Amène ${PLANETS[out].name} dans sa zone dorée : son écho changera de vitesse.`;
-      return 'Règle les orbites jusqu’à ce que les boucles aient la même durée, puis complète l’accord.';
-    }
-    return '';
+    return guide({
+      lit: this.lit, radius: this.radius, at: this.at, flying: Boolean(this.flight),
+      near: this.nearCrystal(), selected: this.selected, charge: this.planet.charge,
+      shadow: Boolean(this.planet.shadow), danger: { value: dangers[worst], planet: worst },
+      recording: rec && { real: rec.t / this.planet.rate, strikes: rec.strikes.length },
+      chain: this.resonance?.chain ?? 0, planets: this.planets, echoes: this.echoes,
+    });
   }
 }

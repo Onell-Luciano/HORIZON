@@ -23,6 +23,10 @@ Autres commandes : `npm test` (tests de la logique), `npm run build` (version à
 - **Paradoxe** : si tu frappes un cristal juste avant ton écho, il se brise et une ombre te poursuit.
 - **Horizon** : le trou noir grandit. Éloigne les planètes menacées. Chaque étoile rallumée le fait reculer.
 
+## Guide intégré
+
+Un encart montre à tout moment la prochaine touche à presser, et une flèche dorée indique où aller. Il s'adapte à ta partie, même après une erreur.
+
 ## Commandes
 
 | Touche | Action |
@@ -35,13 +39,14 @@ Autres commandes : `npm test` (tests de la logique), `npm run build` (version à
 | Molette ou ↑ ↓ | changer l'orbite de la planète choisie |
 | T | relancer tous les échos ensemble |
 | X | dissoudre l'écho de la planète choisie |
+| G | montrer ou cacher le guide |
 | H ou Échap, M | aide et pause, son |
 
 ## Organisation du code
 
 | Dossier | Contenu |
 |---|---|
-| `src/core/` | règles pures, sans 3D : temps, échos, résonance, étoiles |
+| `src/core/` | règles pures, sans 3D : temps, échos, résonance, étoiles, guide |
 | `src/world/` | trou noir (shader), planètes, personnages, effets |
 | `src/game.js` | déroulement de la partie, mouvements, caméra |
 | `src/main.js` | rendu, post-traitement, qualité, menus |

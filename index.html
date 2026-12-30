@@ -20,17 +20,17 @@
     </section>
     <section id="hole"><span>Horizon du trou noir</span><div class="bar"><i></i></div><small></small></section>
     <section id="planets"></section>
-    <p id="hint"></p>
+    <section id="guide" hidden><p class="phase"></p><div><kbd></kbd><p class="say" aria-live="polite"></p><b class="count"></b></div></section>
     <p id="prompt"></p>
     <div id="rec"><b></b><span></span></div>
     <div id="toast" role="status"></div>
-    <section id="timeline"><header><span>Frappes à venir</span><small>aligne les traits</small></header><canvas></canvas><p id="keys">R enregistrer · 1 2 3 choisir · molette orbite · F catapulte · T relancer · H aide</p></section>
+    <section id="timeline"><header><span>Frappes à venir</span><small>aligne les traits</small></header><canvas></canvas><p id="keys">R enregistrer · 1 2 3 choisir · molette orbite · F catapulte · T relancer · G guide · H aide</p></section>
   </div>
 
   <div id="overlay">
     <div class="panel">
       <h1>HORIZON</h1>
-      <p id="lead">Trois étoiles se sont éteintes autour d’un trou noir. Pour les rallumer, il te faut trois gardiens. Tu es seul : coopère avec tes propres échos.</p>
+      <p id="lead">Trois étoiles se sont éteintes autour d’un trou noir. Pour les rallumer, fais sonner les cristaux en même temps. Tu es seul : enregistre tes gestes et joue avec tes propres échos. Un guide te montre chaque touche.</p>
       <dl id="controls">
         <div><dt>Z Q S D</dt><dd>marcher (Maj : courir)</dd></div>
         <div><dt>Souris</dt><dd>regarder</dd></div>
@@ -43,6 +43,7 @@
         <div><dt>T</dt><dd>relancer tous les échos</dd></div>
         <div><dt>X</dt><dd>dissoudre son écho</dd></div>
         <div><dt>M</dt><dd>couper le son</dd></div>
+        <div><dt>G</dt><dd>montrer / cacher le guide</dd></div>
         <div><dt>Échap</dt><dd>pause</dd></div>
       </dl>
       <div class="row">

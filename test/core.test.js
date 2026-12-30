@@ -4,6 +4,7 @@ import { timeRate, isSwallowed } from '../src/core/time.js';
 import { Recording, Echo, MAX_RECORDING } from '../src/core/echo.js';
 import { Resonance, alignments, WINDOW } from '../src/core/resonance.js';
 import { PLANETS, STAGES, inBand, isJammed } from '../src/core/stages.js';
+import { guide } from '../src/core/tutorial.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 const pose = (x = 0) => ({ dir: [x, 1, 0], head: [0, 0, 1], h: 0, speed: 0 });
@@ -98,4 +99,80 @@ test('la 3e étoile est soluble : un même écho change assez de période', () =
     assert.ok(timeRate((lo + hi) / 2, 20) !== timeRate(p.start, 20));
   }
   assert.ok(!isSwallowed(34, 6, 20) && isSwallowed(34, 6, 31.5));
+});
+
+// ---------- guide ----------
+const base = () => ({
+  lit: 0, radius: 20, at: 1, flying: false, near: false, selected: 2, charge: 1, shadow: false,
+  danger: { value: 0, planet: 0 }, recording: null, chain: 0, echoes: [null, null, null],
+  planets: PLANETS.map((p) => ({ orbit: p.start, target: p.start, rate: timeRate(p.start, 20) })),
+});
+const ask = (o) => guide({ ...base(), ...o });
+/** Écho joué en `total` secondes réelles sur la planète i. */
+const echoOn = (i, strike, total) => {
+  const r = base().planets[i].rate;
+  return record(total * r, [strike * r], 0.001);
+};
+
+test('guide, étoile 1 : la suite des touches', () => {
+  assert.deepEqual(ask({}).keys, ['Z']);
+  assert.ok(ask({}).aim.crystal);
+  assert.deepEqual(ask({ near: true }).keys, ['R']);
+  assert.ok(ask({ near: true, recording: { real: 0.2, strikes: 0 } }).wait > 0);
+  assert.ok(ask({ near: true, recording: { real: 1.1, strikes: 0 } }).now);
+  assert.deepEqual(ask({ near: true, recording: { real: 3.1, strikes: 1 } }).keys, ['R']);
+  const echoes = [null, echoOn(1, 1, 3), null];
+  assert.deepEqual(ask({ echoes, selected: 0 }).keys, ['3']);
+  assert.deepEqual(ask({ echoes }).keys, ['F']);
+  const there = ask({ echoes, at: 2, near: true });
+  assert.deepEqual(there.keys, ['E']);
+  near(there.wait, 1, 0.05);
+  echoes[1].advance(0.85 * base().planets[1].rate);
+  assert.ok(ask({ echoes, at: 2, near: true }).now);
+});
+
+test('guide : erreurs et dangers', () => {
+  const both = [null, echoOn(1, 1, 3), echoOn(2, 1, 3)];
+  assert.deepEqual(ask({ echoes: both, selected: 1 }).keys, ['X']);
+  assert.deepEqual(ask({ shadow: true }).keys, ['F']);
+  assert.match(ask({ danger: { value: 0.9, planet: 0 }, selected: 0 }).keys[0], /↑/);
+  assert.equal(ask({ flying: true }), null);
+  assert.equal(ask({ lit: 3 }), null);
+});
+
+test('guide, étoile 2 : T seulement si cela peut aligner les échos', () => {
+  const echoes = [null, echoOn(1, 1, 3), echoOn(2, 1, 3)];
+  assert.ok(ask({ lit: 1, at: 0, near: true, echoes }).wait > 0);
+  echoes[1].advance(1);
+  assert.deepEqual(ask({ lit: 1, at: 0, near: true, echoes }).keys, ['T']);
+});
+
+test('guide, étoile 3 : ses consignes mènent à trois accords', () => {
+  const s = { ...base(), lit: 2, at: 0, near: true };
+  // on suit les durées demandées par le guide, avec 0,2 s d'erreur humaine
+  for (const i of [0, 2]) {
+    s.at = i;
+    const strike = guide({ ...s, recording: { real: 0, strikes: 0 } }).wait + 0.2;
+    const total = guide({ ...s, recording: { real: 0, strikes: 1 } }).wait + 0.2;
+    s.echoes[i] = echoOn(i, strike, total);
+  }
+  s.at = 1;
+  let g;
+  for (let n = 0; n < 200; n++) {
+    g = guide(s);
+    if (g.keys[0] === 'E') break;
+    if (/^\d$/.test(g.keys[0])) s.selected = g.keys[0] - 1;
+    else if (g.keys[0] === 'T') s.echoes.forEach((e) => { if (e) e.phase = 0; });
+    else {
+      assert.match(g.keys[0], /Molette/);
+      const d = PLANETS[s.selected];
+      const p = s.planets[s.selected];
+      p.target = Math.min(d.max, Math.max(d.min, p.target + (g.keys[0].includes('↑') ? 1 : -1) * (d.max - d.min) * 0.02));
+      p.orbit = p.target;
+      p.rate = timeRate(p.orbit, 20);
+    }
+  }
+  assert.deepEqual(g.keys, ['E']);
+  assert.ok(inBand(STAGES[2], 0, s.planets[0].orbit) && inBand(STAGES[2], 2, s.planets[2].orbit));
+  assert.equal(g.phase[0], 4);
 });
