@@ -36,7 +36,7 @@ vec3 starLayer(vec3 d, float scale, float density){
   vec3 tint=mix(vec3(1.,.62,.4),vec3(.55,.72,1.),hash(id+3.));
   return tint*b*smoothstep(.13,.0,dist);
 }
-vec3 sky(vec3 d){
+vec3 sky(vec3 d, float clean){
   float c=cos(uSky), s=sin(uSky);
   d=vec3(c*d.x-s*d.z, d.y, s*d.x+c*d.z);
   vec3 col=vec3(.0025,.003,.008);
@@ -45,7 +45,7 @@ vec3 sky(vec3 d){
   col+=vec3(.07,.022,.13)*pow(n,2.)*1.6*(.25+band);
   col+=vec3(.01,.085,.12)*pow(m,3.)*2.6*(.15+band);
   col+=vec3(.26,.09,.05)*pow(max(n*m*2.1-.32,0.),2.)*2.4*band;
-  col+=starLayer(d,55.,.10+.12*band)+starLayer(d,110.,.10+.2*band)*.55;
+  col+=clean*(starLayer(d,55.,.10+.12*band)+starLayer(d,110.,.10+.2*band)*.55);
   return col;
 }
 
@@ -96,8 +96,9 @@ void main(){
     }
     side=ns; p=np;
   }
-  if(!captured) col+=trans*sky(normalize(d));
-  gl_FragColor=vec4(min(col,vec3(30.)),1.);
+  // très près de l'ombre, les étoiles lentillées ne seraient que du bruit
+  if(!captured){ vec3 e=normalize(d); col+=trans*sky(e,smoothstep(-.1,.6,dot(e,dir))); }
+  gl_FragColor=vec4(min(col,vec3(3.2)),1.);
 }`;
 
 /** Fond lentillé calculé en basse résolution puis agrandi. */

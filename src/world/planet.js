@@ -372,8 +372,8 @@ export class Planet {
     this.shards.rotation.y = -t * 0.8;
     this.shards.scale.setScalar(1 + flash * 0.9);
     const power = active ? 1 : 0.12;
-    this.crystalMat.emissiveIntensity = power * (0.75 + 0.25 * Math.sin(t * 2)) + flash * 6;
-    this.glow.intensity = power * 10 + flash * 90;
+    this.crystalMat.emissiveIntensity = power * (0.75 + 0.25 * Math.sin(t * 2)) + flash * 2.5;
+    this.glow.intensity = power * 10 + flash * 40;
     this.runeMat.color.copy(this.color).multiplyScalar(active ? 1.6 : 0.15);
   }
 

@@ -175,6 +175,7 @@ export class Game {
       return this.hud.toast('Enregistrement brouillé : sors la planète de la zone dorée');
     }
     this.dissolve(this.at);
+    this.planet.charge = 1; // sinon l'ancien écho pourrait bloquer notre première frappe
     this.recording = new Recording(this.at);
     this.sound.record(true);
     return undefined;
@@ -265,7 +266,7 @@ export class Game {
     if (to === this.at) { if (!forced) this.hud.toast('Choisis une autre planète avec 1, 2 ou 3', 1500); return; }
     this.stopRecording();
     const p = this.planet;
-    this.flight = { from: this.at, dir: this.dir.clone(), h: this.h, to, t: 0, span: 2.3, vel: new THREE.Vector3(), last: null };
+    this.flight = { from: this.at, up: this.dir.clone(), dir: this.dir.clone(), h: this.h, to, t: 0, span: 2.3, vel: new THREE.Vector3(), last: null };
     p.worldPoint(this.dir, 0.3, v1);
     this.fx.burst(v1, p.color, 90, 6, 1.2);
     this.sound.launch();
@@ -450,6 +451,7 @@ export class Game {
 
   prompt() {
     if (this.flight || !this.nearCrystal()) return '';
+    if (this.echoes[this.at]?.strikes.length) return 'Ton écho frappe ici. Le devancer crée un paradoxe (X : le dissoudre)';
     return this.planet.charge < 1 ? 'Le cristal se recharge' : 'E : frapper le cristal';
   }
 

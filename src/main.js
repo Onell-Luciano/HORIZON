@@ -42,7 +42,7 @@ const game = new Game(scene, camera, input, hud, sound);
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, target);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.6, 1.0);
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.45, 1.0);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
@@ -57,7 +57,7 @@ const grade = new ShaderPass({
       // temps lent = lumière décalée vers le rouge
       float l=dot(col,vec3(.3,.59,.11));
       col=mix(col,mix(vec3(l),col,.8)*vec3(1.13,.95,.83),uSlow);
-      col+=vec3(1.,.86,.6)*uFlash*uFlash*.2;
+      col+=vec3(1.,.86,.6)*uFlash*uFlash*.1;
       col*=1.-smoothstep(.16,.62,r2)*.62;
       col+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;
       gl_FragColor=vec4(col,1.);
